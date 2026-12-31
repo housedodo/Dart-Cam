@@ -1,0 +1,384 @@
+import { CALIBRATION, scorePoint, makeDart } from './board.js';
+import { GAMES, CRICKET_TARGETS, defaultConfig, replay, addDart, endVisit, undo, replaceDart, checkout } from './games.js';
+import { playerStats } from './stats.js';
+import { drawBoard, boardEventToDart } from './render.js';
+import { Camera, drawOverlay } from './camera.js';
+import { data, save } from './store.js';
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c !== null && c !== undefined));
+  return node;
+};
+
+const video = $('#video');
+const overlay = $('#overlay');
+const camera = new Camera(video);
+let match = data.matches.find((m) => m.id === data.currentId) || null;
+let selected = -1; // dart being corrected
+let points = data.calibration ? data.calibration.map((p) => ({ ...p })) : [];
+let tracking = false;
+let wakeLock = null;
+
+function show(view) {
+  for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== view;
+  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.view === view);
+  if (view === 'play') renderPlay();
+  if (view === 'stats') renderStats();
+}
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
+
+// ---------- setup ----------
+const config = { ...defaultConfig(), ...(data.config || {}) };
+const nameList = data.names.length ? [...data.names] : ['', ''];
+
+function renderNames() {
+  $('#names').replaceChildren(...nameList.map((name, i) => el('div', { className: 'row' },
+    el('input', { value: name, placeholder: `Player ${i + 1}`, maxLength: 20, ariaLabel: `Player ${i + 1} name`, oninput: (e) => { nameList[i] = e.target.value; } }),
+    el('button', { textContent: '✕', ariaLabel: 'Remove player', disabled: nameList.length < 2, onclick: () => { nameList.splice(i, 1); renderNames(); } }),
+  )));
+  $('#addPlayer').disabled = nameList.length >= 8;
+}
+$('#addPlayer').onclick = () => { nameList.push(''); renderNames(); };
+
+const OPTIONS = [
+  ['game', 'Game', Object.entries(GAMES)],
+  ['start', 'Start score', [101, 170, 301, 501, 701, 1001].map((v) => [v, v]), 'x01'],
+  ['in', 'In', [['straight', 'Straight in'], ['double', 'Double in']], 'x01'],
+  ['out', 'Out', [['double', 'Double out'], ['master', 'Master out'], ['straight', 'Straight out']], 'x01'],
+  ['cricket', 'Scoring', [['standard', 'Standard'], ['cutthroat', 'Cut-throat']], 'cricket'],
+  ['rounds', 'Rounds', [5, 8, 10, 15].map((v) => [v, v]), 'countup'],
+  ['legs', 'Legs to win a set', [1, 2, 3, 5, 7].map((v) => [v, v])],
+  ['sets', 'Sets to win', [1, 2, 3, 5].map((v) => [v, v])],
+];
+
+function renderOptions() {
+  $('#options').replaceChildren(...OPTIONS.filter((o) => !o[3] || o[3] === config.game).map(([key, label, choices]) => {
+    const select = el('select', {}, ...choices.map(([v, t]) => el('option', { value: v, textContent: t })));
+    select.value = config[key];
+    select.onchange = () => {
+      config[key] = typeof defaultConfig()[key] === 'number' ? Number(select.value) : select.value;
+      renderOptions();
+    };
+    return el('label', {}, label, select);
+  }));
+}
+
+$('#startMatch').onclick = () => {
+  const names = nameList.map((n, i) => n.trim() || `Player ${i + 1}`);
+  if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) {
+    $('#setupError').textContent = 'Player names must be different.';
+    return;
+  }
+  $('#setupError').textContent = '';
+  match = { id: Date.now().toString(36), date: new Date().toISOString(), config: { ...config }, players: names, log: [] };
+  data.matches.push(match);
+  data.currentId = match.id;
+  data.names = names;
+  data.config = { ...config };
+  selected = -1;
+  save();
+  show('play');
+  status(tracking ? 'Tracking. Throw when ready.' : 'Start the camera, or tap the board to enter darts.');
+};
+
+// ---------- camera + calibration ----------
+const status = (text) => { $('#status').textContent = text; };
+
+function paintOverlay(active) {
+  overlay.width = video.videoWidth || 1280;
+  overlay.height = video.videoHeight || 720;
+  drawOverlay(overlay.getContext('2d'), points, overlay.width, overlay.height, active);
+}
+
+function calibrationHint() {
+  $('#calHint').textContent = points.length < 4
+    ? `Tap point ${points.length + 1}: outer edge of the double ring, ${CALIBRATION[points.length].label}.`
+    : 'Drag the points until the blue lines sit on the wires, then start tracking with an EMPTY board.';
+  $('#track').disabled = points.length < 4 || !camera.stream;
+}
+
+$('#startCamera').onclick = async () => {
+  try {
+    await camera.start();
+    $('#stage').hidden = false;
+    $('#calTools').hidden = false;
+    paintOverlay();
+    calibrationHint();
+    status('Camera on.');
+    wakeLock = await navigator.wakeLock?.request('screen').catch(() => null);
+  } catch (e) {
+    status(`Camera failed: ${e.message}`);
+  }
+};
+
+$('#recalibrate').onclick = () => {
+  stopTracking();
+  points = [];
+  paintOverlay();
+  calibrationHint();
+};
+
+let drag = -1;
+const pointerAt = (e) => {
+  const r = overlay.getBoundingClientRect();
+  return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+};
+
+function magnify(p) {
+  const loupe = $('#loupe');
+  loupe.hidden = false;
+  const ctx = loupe.getContext('2d');
+  const span = video.videoWidth / 12;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, loupe.width, loupe.height);
+  ctx.drawImage(video, p.x * video.videoWidth - span / 2, p.y * video.videoHeight - span / 2, span, span, 0, 0, loupe.width, loupe.height);
+  ctx.strokeStyle = '#ffd23f';
+  ctx.beginPath();
+  ctx.moveTo(loupe.width / 2, 0); ctx.lineTo(loupe.width / 2, loupe.height);
+  ctx.moveTo(0, loupe.height / 2); ctx.lineTo(loupe.width, loupe.height / 2);
+  ctx.stroke();
+  loupe.classList.toggle('left', p.x > 0.5);
+}
+
+overlay.addEventListener('pointerdown', (e) => {
+  if (tracking) return;
+  const p = pointerAt(e);
+  if (points.length < 4) {
+    points.push(p);
+    drag = points.length - 1;
+  } else {
+    const d = points.map((q) => Math.hypot(q.x - p.x, q.y - p.y));
+    drag = d.indexOf(Math.min(...d));
+    if (d[drag] > 0.08) drag = -1;
+  }
+  if (drag >= 0) { overlay.setPointerCapture(e.pointerId); magnify(points[drag]); paintOverlay(drag); }
+  calibrationHint();
+});
+overlay.addEventListener('pointermove', (e) => {
+  if (drag < 0) return;
+  points[drag] = pointerAt(e);
+  magnify(points[drag]);
+  paintOverlay(drag);
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  overlay.addEventListener(type, () => {
+    drag = -1;
+    $('#loupe').hidden = true;
+    if (points.length) paintOverlay();
+  });
+}
+
+function stopTracking() {
+  camera.stopDetection();
+  tracking = false;
+  $('#track').textContent = 'Start tracking';
+  $('#rebase').hidden = true;
+}
+
+$('#track').onclick = () => {
+  if (tracking) { stopTracking(); status('Tracking paused.'); return; }
+  try {
+    camera.startDetection(points, onDetection);
+  } catch (e) {
+    status(e.message);
+    return;
+  }
+  data.calibration = points;
+  save();
+  tracking = true;
+  $('#track').textContent = 'Stop tracking';
+  $('#rebase').hidden = false;
+  status('Hold still, reading the empty board…');
+};
+
+$('#rebase').onclick = () => { camera.detector?.rebase(); status('Re-reading the empty board…'); };
+
+function onDetection(event) {
+  if (event.type === 'ready') status('Tracking. Throw when ready.');
+  if (event.type === 'blocked') status('View changed. Clear the board area, or press “Board is empty”.');
+  if (!match) return;
+  if (event.type === 'dart') {
+    const dart = { ...scorePoint(event.x, event.y), unsure: event.confidence < 0.5 };
+    if (dart.x !== null && addDart(match, dart)) {
+      afterDart(dart);
+      status(dart.unsure ? `${dart.label}? Please check it.` : `Detected ${dart.label}.`);
+    }
+  }
+  if (event.type === 'takeout') {
+    // If the turn was already ended with the button, there is nothing to close.
+    if (replay(match).visit) { endVisit(match); changed(); announceTurn(); }
+    status('Board clear.');
+  }
+}
+
+// ---------- play ----------
+function speak(text) {
+  if (!data.speak || !window.speechSynthesis) return;
+  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+$('#speak').checked = data.speak;
+$('#speak').onchange = (e) => { data.speak = e.target.checked; save(); };
+
+function changed() { selected = -1; save(); renderPlay(); }
+
+function afterDart(dart) {
+  changed();
+  const state = replay(match);
+  const v = state.visit;
+  if (state.winner !== null) speak(`Game shot and the match, ${match.players[state.winner]}`);
+  else if (v?.won) speak(`Game shot, ${v.name}`);
+  else if (v?.bust) speak('Bust');
+  else if (v?.complete) speak(match.config.game === 'x01' || match.config.game === 'countup' ? String(v.scored) : `${v.marks} marks`);
+  else speak(dart.label === 'MISS' ? 'Miss' : dart.label.replace(/^T/, 'Treble ').replace(/^D/, 'Double ').replace(/^S/, ''));
+}
+
+function announceTurn() {
+  const state = replay(match);
+  if (state.winner === null) speak(`${match.players[state.current]} to throw`);
+}
+
+function scoreCard(p, i, state) {
+  const g = match.config.game;
+  const main = g === 'x01' ? p.remaining : g === 'cricket' ? p.points
+    : g === 'clock' ? (p.target > 21 ? '✓' : p.target > 20 ? 'Bull' : p.target) : p.total;
+  const marks = g === 'cricket'
+    ? el('div', { className: 'marks' }, ...CRICKET_TARGETS.map((t) =>
+      el('span', { textContent: `${t === 25 ? 'B' : t} ${['·', '/', '✕', 'Ⓧ'][p.marks[t]]}` })))
+    : null;
+  const mine = state.visits.filter((v) => v.player === i && v !== state.visit);
+  const darts = mine.reduce((a, v) => a + v.darts.length, 0);
+  const sub = g === 'x01' && darts ? `avg ${((mine.reduce((a, v) => a + v.scored, 0) * 3) / darts).toFixed(1)} · ` : '';
+  const current = state.winner === null && state.current === i;
+  return el('div', { className: `card${current ? ' active' : ''}${state.winner === i ? ' winner' : ''}` },
+    el('div', { className: 'name', textContent: p.name }),
+    el('div', { className: 'score', textContent: main }),
+    marks,
+    el('div', { className: 'sub', textContent: `${sub}legs ${p.legs}${match.config.sets > 1 ? ` · sets ${p.sets}` : ''}` }));
+}
+
+function renderPlay() {
+  $('#noMatch').hidden = !!match;
+  $('#match').hidden = !match;
+  if (!match) return;
+  const state = replay(match);
+  const visit = state.visit;
+  const darts = visit?.darts || [];
+  const g = match.config.game;
+
+  $('#turn').textContent = state.winner !== null
+    ? `${match.players[state.winner]} wins the match!`
+    : `${match.players[state.current]} to throw · set ${state.set}, leg ${state.leg}`;
+  $('#scores').replaceChildren(...state.players.map((p, i) => scoreCard(p, i, state)));
+
+  $('#darts').replaceChildren(...[0, 1, 2].map((i) => {
+    const d = darts[i];
+    return el('button', {
+      textContent: d ? `${d.label}${d.unsure ? ' ?' : ''}` : '–',
+      className: `${i === selected ? 'on' : ''}${d?.unsure ? ' unsure' : ''}`,
+      disabled: !d,
+      onclick: () => { selected = selected === i ? -1 : i; renderPlay(); },
+    });
+  }));
+
+  let hint = selected >= 0 ? `Tap the board where dart ${selected + 1} really landed.` : '';
+  if (!hint && visit?.bust) hint = 'Bust! Remove the darts.';
+  else if (!hint && visit?.won) hint = 'Leg won! Remove the darts.';
+  else if (!hint && visit?.complete) hint = 'Remove the darts.';
+  else if (!hint && g === 'x01' && state.winner === null) {
+    const p = state.players[state.current];
+    const way = p.opened && checkout(p.remaining, 3 - darts.length, match.config.out);
+    if (way) hint = `Checkout: ${way.join(' · ')}`;
+  }
+  $('#hint').textContent = hint;
+  drawBoard($('#board'), { darts });
+}
+
+function enter(dart) {
+  if (!match) return;
+  if (selected >= 0) { replaceDart(match, selected, dart); changed(); }
+  else if (addDart(match, dart)) afterDart(dart);
+}
+$('#board').addEventListener('pointerdown', (e) => enter(boardEventToDart($('#board'), e)));
+$('#miss').onclick = () => enter(makeDart(0, 0));
+$('#undo').onclick = () => { if (match) { undo(match); changed(); } };
+$('#next').onclick = () => { if (match && endVisit(match)) { changed(); announceTurn(); } };
+
+// ---------- stats ----------
+const fmt = (v, digits = 1, suffix = '') => (v === null ? '–' : v.toFixed(digits) + suffix);
+let statsPlayer = null;
+
+function renderStats() {
+  const scope = $('#scope').value;
+  const matches = data.matches.filter((m) => m.log.length && (scope === 'all' || m.id === match?.id));
+  const stats = playerStats(matches);
+  $('#noStats').hidden = stats.length > 0;
+  $('#statsBody').hidden = !stats.length;
+  if (!stats.length) return;
+  if (!stats.some((s) => s.name === statsPlayer)) statsPlayer = stats[0].name;
+
+  const rows = [
+    ['Matches won', (s) => `${s.matchesWon}/${s.matches}`], ['Legs won', (s) => s.legsWon], ['Darts thrown', (s) => s.darts],
+    ['3-dart average', (s) => fmt(s.average)], ['First-9 average', (s) => fmt(s.first9)], ['Highest visit', (s) => s.highVisit],
+    ['100+ / 140+ / 180', (s) => `${s.ton} / ${s.ton40} / ${s.max}`], ['Checkout %', (s) => fmt(s.checkoutPct, 0, '%')],
+    ['Highest checkout', (s) => s.highCheckout || '–'], ['Best 501 leg (darts)', (s) => s.bestLeg ?? '–'], ['Busts', (s) => s.busts],
+    ['Marks per round', (s) => fmt(s.mpr, 2)], ['Treble %', (s) => fmt(s.treblePct, 0, '%')], ['Double %', (s) => fmt(s.doublePct, 0, '%')],
+    ['Bulls hit', (s) => s.bulls], ['Misses', (s) => s.misses], ['Grouping (mm, lower is tighter)', (s) => fmt(s.grouping?.spread ?? null, 0)],
+  ];
+  $('#table').replaceChildren(
+    el('tr', {}, el('th'), ...stats.map((s) => el('th', { textContent: s.name }))),
+    ...rows.map(([label, value]) => el('tr', {}, el('th', { textContent: label }), ...stats.map((s) => el('td', { textContent: value(s) })))));
+
+  $('#heatPlayers').replaceChildren(...stats.map((s) => el('button', {
+    textContent: s.name, className: s.name === statsPlayer ? 'on' : '',
+    onclick: () => { statsPlayer = s.name; renderStats(); },
+  })));
+  const s = stats.find((x) => x.name === statsPlayer);
+  drawBoard($('#heatmap'), { heat: s.points, muted: true });
+  $('#favourites').textContent = 'Most hit: ' + (Object.entries(s.segments)
+    .sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ×${v}`).join(', ') || '–');
+}
+$('#scope').onchange = renderStats;
+
+function download(name, type, text) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  el('a', { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+$('#exportCsv').onclick = () => {
+  const cell = (v) => `"${String(v).replace(/^([=+\-@])(?!\d)/, "'$1").replaceAll('"', '""')}"`;
+  const rows = [['match', 'date', 'game', 'visit', 'player', 'dart', 'label', 'value', 'x_mm', 'y_mm']];
+  for (const m of data.matches) {
+    replay(m).visits.forEach((v, n) => v.darts.forEach((d, i) => rows.push(
+      [m.id, m.date, m.config.game, n + 1, v.name, i + 1, d.label, d.value, d.x?.toFixed(1) ?? '', d.y?.toFixed(1) ?? ''])));
+  }
+  download('dart-cam.csv', 'text/csv', rows.map((r) => r.map(cell).join(',')).join('\n'));
+};
+$('#clear').onclick = () => {
+  if (!confirm('Delete all saved matches and statistics?')) return;
+  data.matches = [];
+  data.currentId = null;
+  match = null;
+  save();
+  renderStats();
+};
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && camera.stream) {
+    wakeLock = await navigator.wakeLock?.request('screen').catch(() => null);
+  }
+});
+
+renderNames();
+renderOptions();
+show(match && replay(match).winner === null ? 'play' : 'setup');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Rotating the phone changes the video size and invalidates the calibration.
+video.addEventListener('resize', () => {
+  if (!tracking) return;
+  stopTracking();
+  paintOverlay();
+  status('The phone was rotated. Check the blue lines, then start tracking again.');
+});

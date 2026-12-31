@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101215">
+  <title>Dart-Cam</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav>
+    <button data-view="setup">New game</button>
+    <button data-view="play">Play</button>
+    <button data-view="stats">Stats</button>
+  </nav>
+
+  <main id="setup" class="view">
+    <h2>Players</h2>
+    <div id="names"></div>
+    <button id="addPlayer">+ Add player</button>
+    <h2>Options</h2>
+    <div id="options"></div>
+    <p id="setupError" class="error"></p>
+    <button id="startMatch" class="primary">Start game</button>
+  </main>
+
+  <main id="play" class="view" hidden>
+    <section>
+      <div class="row">
+        <button id="startCamera">Start camera</button>
+        <label class="check"><input type="checkbox" id="speak"> Call scores</label>
+      </div>
+      <p id="status" role="status">Camera off. You can also tap the board to enter darts.</p>
+      <div id="stage" hidden>
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <canvas id="loupe" width="180" height="180" hidden></canvas>
+      </div>
+      <div id="calTools" hidden>
+        <p id="calHint"></p>
+        <div class="row">
+          <button id="track" class="primary" disabled>Start tracking</button>
+          <button id="recalibrate">Recalibrate</button>
+          <button id="rebase" hidden>Board is empty</button>
+        </div>
+      </div>
+    </section>
+
+    <p id="noMatch">No game yet. Set one up under “New game”.</p>
+    <section id="match">
+      <h2 id="turn"></h2>
+      <div id="scores"></div>
+      <div id="darts" class="row"></div>
+      <p id="hint"></p>
+      <canvas id="board" class="board" width="720" height="720" aria-label="Dartboard, tap to enter a dart"></canvas>
+      <div class="row">
+        <button id="undo">Undo</button>
+        <button id="miss">Miss / bounce-out</button>
+        <button id="next" class="primary">Next player</button>
+      </div>
+    </section>
+  </main>
+
+  <main id="stats" class="view" hidden>
+    <label>Show <select id="scope"><option value="all">All matches</option><option value="current">Current match</option></select></label>
+    <p id="noStats">No darts recorded yet.</p>
+    <div id="statsBody">
+      <div class="scroll"><table id="table"></table></div>
+      <h2>Heatmap</h2>
+      <div id="heatPlayers" class="row"></div>
+      <canvas id="heatmap" class="board" width="720" height="720"></canvas>
+      <p id="favourites"></p>
+      <div class="row">
+        <button id="exportCsv">Export CSV</button>
+        <button id="clear">Delete history</button>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
