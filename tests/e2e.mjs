@@ -89,7 +89,7 @@ try {
   // Correct the second dart with the keypad: tap it, DOUBLE, 10.
   await page.getByRole('button', { name: 'Correct dart 2: S10' }).click();
   await page.getByRole('button', { name: 'Double' }).click();
-  await page.locator('#keypad').getByRole('button', { name: '10', exact: true }).click();
+  await page.locator('#keypad').getByRole('button', { name: 'D10', exact: true }).click();
   assert.match(await page.locator('#scores').innerText(), /407/);
   await page.evaluate(() => window.sim.clear());
   await status('Board clear');

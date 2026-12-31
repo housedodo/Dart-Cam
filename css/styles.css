@@ -69,13 +69,16 @@ label { display: flex; justify-content: space-between; align-items: center; gap:
 .actions { margin-top: auto; position: sticky; bottom: 0; background: var(--bg); padding: 4px 0; }
 .actions .primary { flex: 2; }
 
-#keypad { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-#keypad button { min-width: 0; min-height: min(52px, 7dvh); padding: 0; border: 0; background: #626264; color: #fff; font-size: 1.4rem; font-weight: 400; }
+/* Keypad in the broadcast style: navy keys, yellow for the multipliers, red to delete. */
+#keypad { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+#keypad button { min-width: 0; min-height: min(52px, 7dvh); padding: 0; font-size: 1.55rem; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+#keypad button:active { background: #fff; color: var(--bg); }
 #keypad .double, #keypad .triple, #keypad .back { grid-column: span 2; }
-#keypad .double { background: #ffa000; }
-#keypad .triple { background: #ef6c00; }
-#keypad .back { background: #e53935; font-size: 1.8rem; }
-#keypad .armed { outline: 3px solid #fff; outline-offset: -3px; font-weight: 700; }
+#keypad .double, #keypad .triple { font-size: 1.3rem; letter-spacing: .04em; color: var(--accent); border: 2px solid var(--accent); }
+#keypad .armed { background: var(--accent); color: var(--bg); }
+#keypad .back { background: var(--live); border-color: var(--live); font-size: 1.8rem; }
+/* With DOUBLE or TRIPLE armed, the number keys show what they will enter. */
+#keypad.armed-mode button:not(.double, .triple, .back):enabled { border-color: var(--accent); }
 
 /* Phone mounted sideways: let the score fill the wide screen. */
 @media (orientation: landscape) and (max-height: 600px) {

@@ -342,12 +342,14 @@ const takeBack = () => { if (match) { undo(match); changed(); } };
 
 function renderKeypad() {
   const key = (label, onclick, props = {}) => el('button', { textContent: label, onclick, ...props });
-  const number = (n) => key(n, () => {
+  const prefix = { 1: '', 2: 'D', 3: 'T' }[modifier];
+  const number = (n) => key(n ? `${prefix}${n}` : n, () => {
     modifier = n ? modifier : 1;
     enter(keypadDart(n, n ? modifier : 0));
   }, { disabled: n === 25 && modifier === 3 });
   const toggle = (label, mult, name) => key(label, () => { modifier = modifier === mult ? 1 : mult; renderKeypad(); },
     { className: `${name}${modifier === mult ? ' armed' : ''}`, ariaPressed: String(modifier === mult) });
+  $('#keypad').classList.toggle('armed-mode', modifier > 1);
   $('#keypad').replaceChildren(
     ...Array.from({ length: 20 }, (_, i) => number(i + 1)), number(25), number(0),
     toggle('Double', 2, 'double'), toggle('Triple', 3, 'triple'),
