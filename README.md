@@ -24,6 +24,14 @@ Phones only allow camera access over HTTPS.
 - **On your own Wi-Fi:** `npm run start -- --https` (needs Node 20+ and openssl),
   open the printed address on the phone and accept the certificate warning.
 
+## Use it offline
+Open the app once with internet and wait until ☰ says **Ready to use offline**.
+After that it starts and scores without a connection. Adding it to the home
+screen (Share → Add to Home Screen on iPhone, menu → Install app on Android)
+opens it like any other app. On iPhone the home screen app keeps its own match
+history, so add it before you start collecting statistics. The second screen is
+the one feature that needs internet.
+
 ## Set up the camera
 1. Fix the phone on a tripod. It must not move; the whole board must be visible.
 2. Put it somewhat off to one side or below the throwing line, roughly 20 to 45

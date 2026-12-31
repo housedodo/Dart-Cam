@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const secure = process.argv.includes('--https');
 const port = Number(process.env.PORT) || 8080;
-const PUBLIC = /^\/(index\.html|watch\.html|sw\.js|manifest\.webmanifest|icon\.svg|(js|css)\/[\w-]+\.(js|css)|vendor\/[\w.-]+\.js|fonts\/[\w-]+\.woff2)$/;
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const PUBLIC = /^\/(index\.html|watch\.html|sw\.js|manifest\.webmanifest|icon\.svg|icon-\d+\.png|apple-touch-icon\.png|(js|css)\/[\w-]+\.(js|css)|vendor\/[\w.-]+\.js|fonts\/[\w-]+\.woff2)$/;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 async function handle(req, res) {
   let url = req.url.split('?')[0];

@@ -488,7 +488,11 @@ renderOptions();
 show(match && replay(match).winner === null ? 'play' : 'setup');
 // Canvas text uses the web font, so redraw once it has loaded.
 document.fonts.load('700 15px "Barlow Condensed"').then(() => { if (view === 'play') renderPlay(); if (view === 'stats') renderStats(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => { $('#offline').textContent = 'Offline use is not available here.'; });
+  // "ready" means every file has been saved.
+  navigator.serviceWorker.ready.then(() => { $('#offline').textContent = 'Ready to use offline ✓'; });
+} else $('#offline').textContent = 'Offline use is not available here.';
 
 // Rotating the phone changes the video size and invalidates the calibration.
 video.addEventListener('resize', () => {

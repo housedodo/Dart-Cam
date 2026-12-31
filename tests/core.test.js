@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { scorePoint, polar, makeDart, keypadDart, CALIBRATION } from '../js/board.js';
 import { solveHomography, applyH } from '../js/homography.js';
 import { replay, addDart, endVisit, undo, checkout, defaultConfig } from '../js/games.js';
@@ -135,4 +136,14 @@ test('keypad darts land in the right field and stay out of grouping', () => {
   addDart(m, keypadDart(20, 3));
   assert.equal(playerStats([m])[0].grouping, null);
   assert.equal(playerStats([m])[0].points.length, 1);
+});
+
+test('the offline cache lists every app file', () => {
+  const root = new URL('../', import.meta.url);
+  const sw = readFileSync(new URL('sw.js', root), 'utf8');
+  for (const dir of ['js', 'css', 'vendor', 'fonts']) {
+    for (const name of readdirSync(new URL(dir, root))) {
+      if (!name.startsWith('LICENSE')) assert.ok(sw.includes(`'${dir}/${name}'`), `${dir}/${name} missing from sw.js`);
+    }
+  }
 });

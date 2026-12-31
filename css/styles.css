@@ -15,6 +15,7 @@ p { margin: 0; }
 button, input, select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 12px; min-height: 42px; }
 h1, .name, button { text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
 button:disabled { opacity: .4; }
+.note { color: var(--dim); font-size: .85rem; text-align: center; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
 button.on { border: 2px solid var(--hi); }
 button.unsure { color: var(--hi); }
