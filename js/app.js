@@ -20,14 +20,35 @@ let selected = -1; // dart being corrected
 let points = data.calibration ? data.calibration.map((p) => ({ ...p })) : [];
 let tracking = false;
 let wakeLock = null;
+let boardOpen = false; // board shown on demand while the camera is scoring
+let peek = false;      // camera picture enlarged while tracking
+let allStats = false;
 
-function show(view) {
+let view = 'setup';
+function show(next) {
+  view = next;
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== view;
-  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.view === view);
+  $('#startCamera').hidden = view !== 'play' || !!camera.stream;
+  $('#title').textContent = view === 'setup' ? 'New game' : view === 'stats' ? 'Stats' : 'Dart-Cam';
   if (view === 'play') renderPlay();
   if (view === 'stats') renderStats();
 }
-document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
+$('#menuButton').onclick = () => $('#menu').showModal();
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
+
+// Shows only what matters in the current mode: aiming the camera, automatic scoring, or by hand.
+function layout() {
+  const on = !!camera.stream;
+  document.body.classList.toggle('calibrating', on && !tracking);
+  document.body.classList.toggle('tracking', tracking);
+  $('#cam').hidden = !on;
+  $('#cam').classList.toggle('mini', tracking && !peek);
+  $('#calTools').hidden = tracking;
+  $('#board').hidden = tracking && !boardOpen && selected < 0;
+  $('#recalibrate').hidden = $('#rebase').hidden = !tracking;
+  $('#stopCamera').hidden = !on;
+  $('#startCamera').hidden = view !== 'play' || on;
+}
 
 // ---------- setup ----------
 const config = { ...defaultConfig(), ...(data.config || {}) };
@@ -80,7 +101,7 @@ $('#startMatch').onclick = () => {
   selected = -1;
   save();
   show('play');
-  status(tracking ? 'Tracking. Throw when ready.' : 'Start the camera, or tap the board to enter darts.');
+  status(tracking ? 'Throw when ready.' : '');
 };
 
 // ---------- camera + calibration ----------
@@ -102,23 +123,30 @@ function calibrationHint() {
 $('#startCamera').onclick = async () => {
   try {
     await camera.start();
-    $('#stage').hidden = false;
-    $('#calTools').hidden = false;
+    layout();
     paintOverlay();
     calibrationHint();
-    status('Camera on.');
+    status('');
     wakeLock = await navigator.wakeLock?.request('screen').catch(() => null);
   } catch (e) {
     status(`Camera failed: ${e.message}`);
   }
 };
 
-$('#recalibrate').onclick = () => {
-  stopTracking();
+const clearPoints = () => {
   points = [];
   paintOverlay();
   calibrationHint();
 };
+$('#redo').onclick = clearPoints;
+$('#recalibrate').onclick = () => { stopTracking(); clearPoints(); status(''); };
+function cameraOff() {
+  stopTracking();
+  camera.stop();
+  status('');
+  layout();
+}
+$('#stopCamera').onclick = $('#cancelCamera').onclick = cameraOff;
 
 let drag = -1;
 const pointerAt = (e) => {
@@ -143,7 +171,7 @@ function magnify(p) {
 }
 
 overlay.addEventListener('pointerdown', (e) => {
-  if (tracking) return;
+  if (tracking) { peek = !peek; layout(); return; }
   const p = pointerAt(e);
   if (points.length < 4) {
     points.push(p);
@@ -173,12 +201,11 @@ for (const type of ['pointerup', 'pointercancel']) {
 function stopTracking() {
   camera.stopDetection();
   tracking = false;
-  $('#track').textContent = 'Start tracking';
-  $('#rebase').hidden = true;
+  peek = boardOpen = false;
+  layout();
 }
 
 $('#track').onclick = () => {
-  if (tracking) { stopTracking(); status('Tracking paused.'); return; }
   try {
     camera.startDetection(points, onDetection);
   } catch (e) {
@@ -188,16 +215,15 @@ $('#track').onclick = () => {
   data.calibration = points;
   save();
   tracking = true;
-  $('#track').textContent = 'Stop tracking';
-  $('#rebase').hidden = false;
+  layout();
   status('Hold still, reading the empty board…');
 };
 
 $('#rebase').onclick = () => { camera.detector?.rebase(); status('Re-reading the empty board…'); };
 
 function onDetection(event) {
-  if (event.type === 'ready') status('Tracking. Throw when ready.');
-  if (event.type === 'blocked') status('View changed. Clear the board area, or press “Board is empty”.');
+  if (event.type === 'ready') status('Throw when ready.');
+  if (event.type === 'blocked') status('View changed. Clear the board area, or choose ☰ → Board is empty.');
   if (!match) return;
   if (event.type === 'dart') {
     const dart = { ...scorePoint(event.x, event.y), unsure: event.confidence < 0.5 };
@@ -218,10 +244,20 @@ function speak(text) {
   if (!data.speak || !window.speechSynthesis) return;
   speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 }
+const setTheme = (name) => {
+  data.theme = name;
+  document.documentElement.dataset.theme = name;
+  $('#theme').value = name;
+  // Canvas text needs the web font to be loaded before drawing.
+  const redraw = () => { if (view === 'play') renderPlay(); if (view === 'stats') renderStats(); };
+  requestAnimationFrame(() => document.fonts.load(`600 15px ${getComputedStyle(document.body).fontFamily}`).finally(redraw));
+};
+$('#theme').onchange = (e) => { setTheme(e.target.value); save(); };
+
 $('#speak').checked = data.speak;
 $('#speak').onchange = (e) => { data.speak = e.target.checked; save(); };
 
-function changed() { selected = -1; save(); renderPlay(); }
+function changed() { selected = -1; boardOpen = false; save(); renderPlay(); }
 
 function afterDart(dart) {
   changed();
@@ -251,48 +287,59 @@ function scoreCard(p, i, state) {
   const darts = mine.reduce((a, v) => a + v.darts.length, 0);
   const sub = g === 'x01' && darts ? `avg ${((mine.reduce((a, v) => a + v.scored, 0) * 3) / darts).toFixed(1)} · ` : '';
   const current = state.winner === null && state.current === i;
+  const history = el('div', { className: 'history', textContent: mine.slice(-4).map((v) => (v.bust ? 'bust' : g === 'cricket' ? v.marks : v.scored)).join('\n') });
   return el('div', { className: `card${current ? ' active' : ''}${state.winner === i ? ' winner' : ''}` },
     el('div', { className: 'name', textContent: p.name }),
     el('div', { className: 'score', textContent: main }),
     marks,
-    el('div', { className: 'sub', textContent: `${sub}legs ${p.legs}${match.config.sets > 1 ? ` · sets ${p.sets}` : ''}` }));
+    history,
+    el('div', { className: 'sub', textContent: `${sub}${p.legs} ${p.legs === 1 ? 'leg' : 'legs'}${match.config.sets > 1 ? ` · sets ${p.sets}` : ''}` }));
 }
 
 function renderPlay() {
   $('#noMatch').hidden = !!match;
   $('#match').hidden = !match;
+  layout();
   if (!match) return;
   const state = replay(match);
   const visit = state.visit;
   const darts = visit?.darts || [];
   const g = match.config.game;
+  const over = state.winner !== null;
 
-  $('#turn').textContent = state.winner !== null
-    ? `${match.players[state.winner]} wins the match!`
-    : `${match.players[state.current]} to throw · set ${state.set}, leg ${state.leg}`;
+  $('#title').textContent = over ? `${match.players[state.winner]} wins!`
+    : `${g === 'x01' ? match.config.start : GAMES[g]}${match.config.legs > 1 || match.config.sets > 1 ? ` · set ${state.set} leg ${state.leg}` : ''}`;
   $('#scores').replaceChildren(...state.players.map((p, i) => scoreCard(p, i, state)));
 
   $('#darts').replaceChildren(...[0, 1, 2].map((i) => {
     const d = darts[i];
+    const addable = i === darts.length && !visit?.complete && !over;
     return el('button', {
       textContent: d ? `${d.label}${d.unsure ? ' ?' : ''}` : '–',
+      ariaLabel: d ? `Correct dart ${i + 1}: ${d.label}` : `Add dart ${i + 1}`,
       className: `${i === selected ? 'on' : ''}${d?.unsure ? ' unsure' : ''}`,
-      disabled: !d,
-      onclick: () => { selected = selected === i ? -1 : i; renderPlay(); },
+      disabled: !d && !addable,
+      onclick: () => {
+        if (d) { selected = selected === i ? -1 : i; boardOpen = false; }
+        else boardOpen = !boardOpen;
+        renderPlay();
+      },
     });
-  }));
+  }), el('output', { textContent: visit ? (g === 'cricket' ? `${visit.marks}m` : visit.scored) : '' }));
 
-  let hint = selected >= 0 ? `Tap the board where dart ${selected + 1} really landed.` : '';
-  if (!hint && visit?.bust) hint = 'Bust! Remove the darts.';
+  let hint = selected >= 0 ? `Tap where dart ${selected + 1} landed.` : '';
+  if (!hint && over) hint = 'Open ☰ for a new game.';
+  else if (!hint && visit?.bust) hint = 'Bust! Remove the darts.';
   else if (!hint && visit?.won) hint = 'Leg won! Remove the darts.';
   else if (!hint && visit?.complete) hint = 'Remove the darts.';
-  else if (!hint && g === 'x01' && state.winner === null) {
+  else if (!hint && g === 'x01') {
     const p = state.players[state.current];
     const way = p.opened && checkout(p.remaining, 3 - darts.length, match.config.out);
-    if (way) hint = `Checkout: ${way.join(' · ')}`;
+    if (way) hint = way.join('  ');
   }
   $('#hint').textContent = hint;
-  drawBoard($('#board'), { darts });
+  layout();
+  if (!$('#board').hidden) drawBoard($('#board'), { darts });
 }
 
 function enter(dart) {
@@ -319,16 +366,21 @@ function renderStats() {
   if (!stats.some((s) => s.name === statsPlayer)) statsPlayer = stats[0].name;
 
   const rows = [
-    ['Matches won', (s) => `${s.matchesWon}/${s.matches}`], ['Legs won', (s) => s.legsWon], ['Darts thrown', (s) => s.darts],
-    ['3-dart average', (s) => fmt(s.average)], ['First-9 average', (s) => fmt(s.first9)], ['Highest visit', (s) => s.highVisit],
-    ['100+ / 140+ / 180', (s) => `${s.ton} / ${s.ton40} / ${s.max}`], ['Checkout %', (s) => fmt(s.checkoutPct, 0, '%')],
+    ['3-dart average', (s) => fmt(s.average)], ['Checkout %', (s) => fmt(s.checkoutPct, 0, '%')], ['Marks per round', (s) => fmt(s.mpr, 2)],
+    ['Highest visit', (s) => s.highVisit], ['Legs won', (s) => s.legsWon],
+    // Everything below is behind “All statistics”.
+    ['Matches won', (s) => `${s.matchesWon}/${s.matches}`], ['Darts thrown', (s) => s.darts],
+    ['First-9 average', (s) => fmt(s.first9)],
+    ['100+ / 140+ / 180', (s) => `${s.ton} / ${s.ton40} / ${s.max}`],
     ['Highest checkout', (s) => s.highCheckout || '–'], ['Best 501 leg (darts)', (s) => s.bestLeg ?? '–'], ['Busts', (s) => s.busts],
-    ['Marks per round', (s) => fmt(s.mpr, 2)], ['Treble %', (s) => fmt(s.treblePct, 0, '%')], ['Double %', (s) => fmt(s.doublePct, 0, '%')],
+    ['Treble %', (s) => fmt(s.treblePct, 0, '%')], ['Double %', (s) => fmt(s.doublePct, 0, '%')],
     ['Bulls hit', (s) => s.bulls], ['Misses', (s) => s.misses], ['Grouping (mm, lower is tighter)', (s) => fmt(s.grouping?.spread ?? null, 0)],
   ];
+  const shown = (allStats ? rows : rows.slice(0, 5)).filter(([, value]) => stats.some((s) => value(s) !== '–'));
+  $('#more').textContent = allStats ? 'Fewer statistics' : 'All statistics';
   $('#table').replaceChildren(
     el('tr', {}, el('th'), ...stats.map((s) => el('th', { textContent: s.name }))),
-    ...rows.map(([label, value]) => el('tr', {}, el('th', { textContent: label }), ...stats.map((s) => el('td', { textContent: value(s) })))));
+    ...shown.map(([label, value]) => el('tr', {}, el('th', { textContent: label }), ...stats.map((s) => el('td', { textContent: value(s) })))));
 
   $('#heatPlayers').replaceChildren(...stats.map((s) => el('button', {
     textContent: s.name, className: s.name === statsPlayer ? 'on' : '',
@@ -340,6 +392,7 @@ function renderStats() {
     .sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ×${v}`).join(', ') || '–');
 }
 $('#scope').onchange = renderStats;
+$('#more').onclick = () => { allStats = !allStats; renderStats(); };
 
 function download(name, type, text) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -372,6 +425,7 @@ document.addEventListener('visibilitychange', async () => {
 
 renderNames();
 renderOptions();
+setTheme(data.theme || '');
 show(match && replay(match).winner === null ? 'play' : 'setup');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 

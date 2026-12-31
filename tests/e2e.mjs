@@ -88,8 +88,9 @@ try {
   await page.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png', fullPage: true });
   await page.evaluate(() => window.sim.clear());
   await status('Board clear');
-  await page.waitForFunction(() => document.querySelector('#turn').textContent.startsWith('Ben'));
-  await page.locator('nav').getByRole('button', { name: 'Stats' }).click();
+  await page.waitForFunction(() => document.querySelector('.card.active .name')?.textContent === 'Ben');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Stats' }).click();
   assert.match(await page.locator('#table').innerText(), /Ann/);
   assert.deepEqual(errors, []);
   console.log('e2e passed');

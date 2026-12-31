@@ -1,0 +1,63 @@
+/* Fonts are SIL Open Font License, see fonts/LICENSE-*.txt */
+@font-face { font-family: 'Cabin Sketch'; font-weight: 700; font-display: swap; src: url(../fonts/cabin-sketch-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Patrick Hand'; font-weight: 400; font-display: swap; src: url(../fonts/patrick-hand-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Patrick Hand'; font-weight: 400; font-display: swap; src: url(../fonts/patrick-hand-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 400; font-display: swap; src: url(../fonts/barlow-condensed-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 400; font-display: swap; src: url(../fonts/barlow-condensed-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(../fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(../fonts/barlow-condensed-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+@font-face { font-family: 'Zilla Slab'; font-weight: 700; font-display: swap; src: url(../fonts/zilla-slab-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Zilla Slab'; font-weight: 700; font-display: swap; src: url(../fonts/zilla-slab-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+@font-face { font-family: 'Courier Prime'; font-weight: 400; font-display: swap; src: url(../fonts/courier-prime-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Courier Prime'; font-weight: 400; font-display: swap; src: url(../fonts/courier-prime-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+@font-face { font-family: 'Courier Prime'; font-weight: 700; font-display: swap; src: url(../fonts/courier-prime-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Courier Prime'; font-weight: 700; font-display: swap; src: url(../fonts/courier-prime-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+@font-face { font-family: 'Rye'; font-weight: 400; font-display: swap; src: url(../fonts/rye-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Rye'; font-weight: 400; font-display: swap; src: url(../fonts/rye-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+@font-face { font-family: 'Libre Caslon'; font-weight: 400; font-display: swap; src: url(../fonts/libre-caslon-text-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Libre Caslon'; font-weight: 400; font-display: swap; src: url(../fonts/libre-caslon-text-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+@font-face { font-family: 'Libre Caslon'; font-weight: 700; font-display: swap; src: url(../fonts/libre-caslon-text-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Libre Caslon'; font-weight: 700; font-display: swap; src: url(../fonts/libre-caslon-text-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+
+/* Chalkboard: the scoreboard next to the oche. Hand-drawn numbers, chalk lines. */
+[data-theme=chalk] { --bg: #1e2b26; --panel: transparent; --line: #c9d1c855; --text: #eef0e6; --dim: #a9b5ac; --accent: #f2e394; --on-accent: #1e2b26; --hi: #f2e394;
+  --font: 'Patrick Hand', cursive; --numbers: 'Cabin Sketch', cursive; --radius: 2px; }
+[data-theme=chalk] button, [data-theme=chalk] select, [data-theme=chalk] input { border: 2px solid var(--line); border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px; }
+[data-theme=chalk] .card { border: 0; border-bottom: 2px solid var(--line); border-radius: 0; }
+[data-theme=chalk] .card.active { border-bottom: 3px solid var(--hi); }
+[data-theme=chalk] .card.active .name::before { content: '➜ '; }
+
+/* TV broadcast: tall condensed type, hard edges, full-width bars. */
+[data-theme=broadcast] { --bg: #07122b; --panel: #12224a; --line: #2b407a; --text: #fff; --dim: #9fb2e4; --accent: #ffd400; --on-accent: #07122b; --hi: #ffd400;
+  --font: 'Barlow Condensed', sans-serif; --numbers: 'Barlow Condensed', sans-serif; --radius: 0px; }
+[data-theme=broadcast] body { font-size: 18px; }
+[data-theme=broadcast] h1, [data-theme=broadcast] .name, [data-theme=broadcast] button { text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+[data-theme=broadcast] #scores { flex-direction: column; gap: 3px; }
+[data-theme=broadcast] #scores .card { display: flex; flex: none; align-items: center; gap: 12px; text-align: left; border: 0; padding: 0 0 0 12px; }
+[data-theme=broadcast] .card .name { flex: 1; font-size: 1.5rem; }
+[data-theme=broadcast] .card .score { background: #fff; color: #07122b; min-width: 3.4ch; text-align: center; padding: 0 8px; font-size: 3rem; }
+[data-theme=broadcast] .card.active { background: #c8102e; }
+[data-theme=broadcast] .card.active .score { background: var(--accent); font-size: 4.6rem; }
+[data-theme=broadcast] .card.active .sub { color: #fff; }
+
+/* Paper scoresheet: ink on paper, ruled columns, previous visits written down. */
+[data-theme=sheet] { color-scheme: light; --bg: #f3eedf; --panel: transparent; --line: #1c1b19; --text: #1c1b19; --dim: #5d594f; --accent: #1c1b19; --on-accent: #f3eedf; --hi: #b3261e;
+  --font: 'Courier Prime', monospace; --numbers: 'Zilla Slab', serif; --radius: 0px; }
+[data-theme=sheet] #scores { gap: 0; flex-wrap: nowrap; overflow-x: auto; border-top: 3px double var(--line); border-bottom: 1px solid var(--line); }
+[data-theme=sheet] #scores .card { order: 0; flex: 1 0 33%; border: 0; border-left: 1px solid var(--line); padding: 4px; }
+[data-theme=sheet] #scores .card:first-child { border-left: 0; }
+[data-theme=sheet] .card .score { font-size: 3rem; }
+[data-theme=sheet] .card.active .name { text-decoration: underline 3px var(--hi); text-underline-offset: 4px; }
+[data-theme=sheet] .card.active .score { color: var(--hi); }
+[data-theme=sheet] .history { display: block; white-space: pre; color: var(--dim); border-top: 1px solid var(--line); height: 5.8em; overflow: hidden; }
+
+/* Old pub: burgundy, cream and brass, like a painted sign. */
+[data-theme=pub] { --bg: #3a1216; --panel: #4a1a1f; --line: #b08d46; --text: #f4e6c6; --dim: #cdb58a; --accent: #d9b15c; --on-accent: #3a1216; --hi: #e9c46a;
+  --font: 'Libre Caslon', serif; --numbers: 'Rye', serif; --radius: 3px; }
+[data-theme=pub] h1 { font-family: 'Rye', serif; font-weight: 400; color: var(--hi); }
+[data-theme=pub] .card { border: 4px double var(--line); }
+[data-theme=pub] .card.active { background: #f4e6c6; color: #3a1216; }
+[data-theme=pub] .card.active .sub { color: #6b4a2a; }
+
+/* While the camera scores, the board is hidden: give the room to the score. */
+body.tracking #scores .card.active .score { font-size: min(9rem, 19dvh); }

@@ -6,6 +6,7 @@ const VIEW = 200; // mm from the centre to the canvas edge
 export function drawBoard(canvas, { darts = [], heat = null, muted = false } = {}) {
   const size = canvas.width;
   const ctx = canvas.getContext('2d');
+  const font = getComputedStyle(canvas).fontFamily || 'sans-serif';
   const k = size / (2 * VIEW);
   ctx.setTransform(k, 0, 0, k, size / 2, size / 2);
   ctx.clearRect(-VIEW, -VIEW, 2 * VIEW, 2 * VIEW);
@@ -31,7 +32,7 @@ export function drawBoard(canvas, { darts = [], heat = null, muted = false } = {
     ring(R.doubleIn, R.doubleOut, even ? c.a : c.b);
     const p = polar(185, i * 18);
     ctx.fillStyle = '#d7dae0';
-    ctx.font = '600 15px system-ui';
+    ctx.font = `600 15px ${font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(n, p.x, p.y);
@@ -52,7 +53,7 @@ export function drawBoard(canvas, { darts = [], heat = null, muted = false } = {
     ctx.strokeStyle = '#000';
     ctx.stroke();
     ctx.fillStyle = '#000';
-    ctx.font = '700 8px system-ui';
+    ctx.font = `700 8px ${font}`;
     ctx.fillText(i + 1, d.x * s, d.y * s);
   });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
