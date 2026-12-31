@@ -9,7 +9,6 @@ Everything runs on the phone; no video leaves it and there is no server-side par
   (standard and cut-throat), Around the Clock, Count-Up; legs and sets
 - Automatic dart detection, turn change when the darts are pulled
 - Tap-to-correct, undo, miss/bounce-out, checkout suggestions, spoken scores
-- Four alternative looks under ☰ → Look
 - Statistics (3-dart and first-9 average, 100+/140+/180, checkout %, marks per
   round, grouping and more), heatmap per player, CSV export
 

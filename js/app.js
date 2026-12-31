@@ -244,16 +244,6 @@ function speak(text) {
   if (!data.speak || !window.speechSynthesis) return;
   speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 }
-const setTheme = (name) => {
-  data.theme = name;
-  document.documentElement.dataset.theme = name;
-  $('#theme').value = name;
-  // Canvas text needs the web font to be loaded before drawing.
-  const redraw = () => { if (view === 'play') renderPlay(); if (view === 'stats') renderStats(); };
-  requestAnimationFrame(() => document.fonts.load(`600 15px ${getComputedStyle(document.body).fontFamily}`).finally(redraw));
-};
-$('#theme').onchange = (e) => { setTheme(e.target.value); save(); };
-
 $('#speak').checked = data.speak;
 $('#speak').onchange = (e) => { data.speak = e.target.checked; save(); };
 
@@ -287,12 +277,10 @@ function scoreCard(p, i, state) {
   const darts = mine.reduce((a, v) => a + v.darts.length, 0);
   const sub = g === 'x01' && darts ? `avg ${((mine.reduce((a, v) => a + v.scored, 0) * 3) / darts).toFixed(1)} · ` : '';
   const current = state.winner === null && state.current === i;
-  const history = el('div', { className: 'history', textContent: mine.slice(-4).map((v) => (v.bust ? 'bust' : g === 'cricket' ? v.marks : v.scored)).join('\n') });
   return el('div', { className: `card${current ? ' active' : ''}${state.winner === i ? ' winner' : ''}` },
     el('div', { className: 'name', textContent: p.name }),
     el('div', { className: 'score', textContent: main }),
     marks,
-    history,
     el('div', { className: 'sub', textContent: `${sub}${p.legs} ${p.legs === 1 ? 'leg' : 'legs'}${match.config.sets > 1 ? ` · sets ${p.sets}` : ''}` }));
 }
 
@@ -425,8 +413,9 @@ document.addEventListener('visibilitychange', async () => {
 
 renderNames();
 renderOptions();
-setTheme(data.theme || '');
 show(match && replay(match).winner === null ? 'play' : 'setup');
+// Canvas text uses the web font, so redraw once it has loaded.
+document.fonts.load('700 15px "Barlow Condensed"').then(() => { if (view === 'play') renderPlay(); if (view === 'stats') renderStats(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // Rotating the phone changes the video size and invalidates the calibration.
