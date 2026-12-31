@@ -1,7 +1,7 @@
-import { CALIBRATION, scorePoint, makeDart } from './board.js';
+import { CALIBRATION, scorePoint, keypadDart } from './board.js';
 import { GAMES, CRICKET_TARGETS, defaultConfig, replay, addDart, endVisit, undo, replaceDart, checkout } from './games.js';
 import { playerStats } from './stats.js';
-import { drawBoard, boardEventToDart } from './render.js';
+import { drawBoard } from './render.js';
 import { Camera, drawOverlay } from './camera.js';
 import { data, save } from './store.js';
 
@@ -20,7 +20,8 @@ let selected = -1; // dart being corrected
 let points = data.calibration ? data.calibration.map((p) => ({ ...p })) : [];
 let tracking = false;
 let wakeLock = null;
-let boardOpen = false; // board shown on demand while the camera is scoring
+let padOpen = false;   // keypad shown on demand while the camera is scoring
+let modifier = 1;      // 2 after DOUBLE, 3 after TRIPLE
 let peek = false;      // camera picture enlarged while tracking
 let allStats = false;
 
@@ -44,7 +45,8 @@ function layout() {
   $('#cam').hidden = !on;
   $('#cam').classList.toggle('mini', tracking && !peek);
   $('#calTools').hidden = tracking;
-  $('#board').hidden = tracking && !boardOpen && selected < 0;
+  $('#keypad').hidden = tracking && !padOpen && selected < 0;
+  $('#undo').hidden = !$('#keypad').hidden; // the keypad has its own ← key
   $('#recalibrate').hidden = $('#rebase').hidden = !tracking;
   $('#stopCamera').hidden = !on;
   $('#startCamera').hidden = view !== 'play' || on;
@@ -201,7 +203,7 @@ for (const type of ['pointerup', 'pointercancel']) {
 function stopTracking() {
   camera.stopDetection();
   tracking = false;
-  peek = boardOpen = false;
+  peek = padOpen = false;
   layout();
 }
 
@@ -216,6 +218,7 @@ $('#track').onclick = () => {
   save();
   tracking = true;
   layout();
+  speak('Tracking'); // spoken from a tap, so the phone allows later announcements
   status('Hold still, reading the empty board…');
 };
 
@@ -247,7 +250,7 @@ function speak(text) {
 $('#speak').checked = data.speak;
 $('#speak').onchange = (e) => { data.speak = e.target.checked; save(); };
 
-function changed() { selected = -1; boardOpen = false; save(); renderPlay(); }
+function changed() { selected = -1; padOpen = false; modifier = 1; save(); renderPlay(); }
 
 function afterDart(dart) {
   changed();
@@ -256,13 +259,18 @@ function afterDart(dart) {
   if (state.winner !== null) speak(`Game shot and the match, ${match.players[state.winner]}`);
   else if (v?.won) speak(`Game shot, ${v.name}`);
   else if (v?.bust) speak('Bust');
-  else if (v?.complete) speak(match.config.game === 'x01' || match.config.game === 'countup' ? String(v.scored) : `${v.marks} marks`);
+  else if (v?.complete) {
+    if (match.config.game === 'x01') speak(`${v.scored}. ${state.players[v.player].remaining} left`);
+    else speak(match.config.game === 'cricket' ? `${v.marks} marks` : String(v.scored));
+  }
   else speak(dart.label === 'MISS' ? 'Miss' : dart.label.replace(/^T/, 'Treble ').replace(/^D/, 'Double ').replace(/^S/, ''));
 }
 
 function announceTurn() {
   const state = replay(match);
-  if (state.winner === null) speak(`${match.players[state.current]} to throw`);
+  if (state.winner !== null) return;
+  const left = match.config.game === 'x01' ? `, ${state.players[state.current].remaining}` : '';
+  speak(`${match.players[state.current]} to throw${left}`);
 }
 
 function scoreCard(p, i, state) {
@@ -308,14 +316,14 @@ function renderPlay() {
       className: `${i === selected ? 'on' : ''}${d?.unsure ? ' unsure' : ''}`,
       disabled: !d && !addable,
       onclick: () => {
-        if (d) { selected = selected === i ? -1 : i; boardOpen = false; }
-        else boardOpen = !boardOpen;
+        if (d) { selected = selected === i ? -1 : i; padOpen = false; }
+        else { selected = -1; padOpen = !padOpen; }
         renderPlay();
       },
     });
   }), el('output', { textContent: visit ? (g === 'cricket' ? `${visit.marks}m` : visit.scored) : '' }));
 
-  let hint = selected >= 0 ? `Tap where dart ${selected + 1} landed.` : '';
+  let hint = selected >= 0 ? `Choose the right score for dart ${selected + 1}.` : '';
   if (!hint && over) hint = 'Open ☰ for a new game.';
   else if (!hint && visit?.bust) hint = 'Bust! Remove the darts.';
   else if (!hint && visit?.won) hint = 'Leg won! Remove the darts.';
@@ -327,7 +335,23 @@ function renderPlay() {
   }
   $('#hint').textContent = hint;
   layout();
-  if (!$('#board').hidden) drawBoard($('#board'), { darts });
+  renderKeypad();
+}
+
+const takeBack = () => { if (match) { undo(match); changed(); } };
+
+function renderKeypad() {
+  const key = (label, onclick, props = {}) => el('button', { textContent: label, onclick, ...props });
+  const number = (n) => key(n, () => {
+    modifier = n ? modifier : 1;
+    enter(keypadDart(n, n ? modifier : 0));
+  }, { disabled: n === 25 && modifier === 3 });
+  const toggle = (label, mult, name) => key(label, () => { modifier = modifier === mult ? 1 : mult; renderKeypad(); },
+    { className: `${name}${modifier === mult ? ' armed' : ''}`, ariaPressed: String(modifier === mult) });
+  $('#keypad').replaceChildren(
+    ...Array.from({ length: 20 }, (_, i) => number(i + 1)), number(25), number(0),
+    toggle('Double', 2, 'double'), toggle('Triple', 3, 'triple'),
+    key('←', takeBack, { className: 'back', ariaLabel: 'Delete last dart' }));
 }
 
 function enter(dart) {
@@ -335,9 +359,7 @@ function enter(dart) {
   if (selected >= 0) { replaceDart(match, selected, dart); changed(); }
   else if (addDart(match, dart)) afterDart(dart);
 }
-$('#board').addEventListener('pointerdown', (e) => enter(boardEventToDart($('#board'), e)));
-$('#miss').onclick = () => enter(makeDart(0, 0));
-$('#undo').onclick = () => { if (match) { undo(match); changed(); } };
+$('#undo').onclick = takeBack;
 $('#next').onclick = () => { if (match && endVisit(match)) { changed(); announceTurn(); } };
 
 // ---------- stats ----------
@@ -392,7 +414,7 @@ $('#exportCsv').onclick = () => {
   const rows = [['match', 'date', 'game', 'visit', 'player', 'dart', 'label', 'value', 'x_mm', 'y_mm']];
   for (const m of data.matches) {
     replay(m).visits.forEach((v, n) => v.darts.forEach((d, i) => rows.push(
-      [m.id, m.date, m.config.game, n + 1, v.name, i + 1, d.label, d.value, d.x?.toFixed(1) ?? '', d.y?.toFixed(1) ?? ''])));
+      [m.id, m.date, m.config.game, n + 1, v.name, i + 1, d.label, d.value, d.approx ? '' : d.x?.toFixed(1) ?? '', d.approx ? '' : d.y?.toFixed(1) ?? ''])));
   }
   download('dart-cam.csv', 'text/csv', rows.map((r) => r.map(cell).join(',')).join('\n'));
 };

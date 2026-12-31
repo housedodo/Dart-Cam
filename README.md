@@ -8,7 +8,7 @@ Everything runs on the phone; no video leaves it and there is no server-side par
 - X01 (101 to 1001; straight/double in; straight/master/double out), Cricket
   (standard and cut-throat), Around the Clock, Count-Up; legs and sets
 - Automatic dart detection, turn change when the darts are pulled
-- Tap-to-correct, undo, miss/bounce-out, checkout suggestions, spoken scores
+- Keypad entry and correction (0 = miss/bounce-out), undo, checkout suggestions, spoken scores
 - Statistics (3-dart and first-9 average, 100+/140+/180, checkout %, marks per
   round, grouping and more), heatmap per player, CSV export
 
@@ -33,8 +33,8 @@ Phones only allow camera access over HTTPS.
 ## Limits
 One camera cannot always see where a dart enters. Expect mistakes when darts
 are tightly grouped or one hides another, and near wires. Check the three dart
-boxes before pulling the darts; tap a wrong one, then tap the right spot on the
-drawn board. Detection has been tested only on synthetic images, not on a real board.
+boxes before pulling the darts; tap a wrong one, then choose the right score on
+the keypad. Detection has been tested only on synthetic images, not on a real board.
 
 ## Develop
     npm test            # unit tests

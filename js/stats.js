@@ -39,7 +39,7 @@ export function playerStats(matches) {
         if (d.seg === 25) s.bulls++;
         if (!d.seg) s.misses++;
         s.segments[d.label] = (s.segments[d.label] || 0) + 1;
-        if (d.x !== null) s.points.push({ x: d.x, y: d.y });
+        if (d.x !== null) s.points.push({ x: d.x, y: d.y, approx: d.approx });
       }
       if (match.config.game === 'cricket') {
         s.cricketDarts += v.darts.length;
@@ -68,7 +68,7 @@ export function playerStats(matches) {
     mpr: avg(s.cricketMarks * 3, s.cricketDarts),
     treblePct: pct(s.trebles, s.darts),
     doublePct: pct(s.doubles, s.darts),
-    grouping: grouping(s.points),
+    grouping: grouping(s.points.filter((p) => !p.approx)),
   }));
 }
 

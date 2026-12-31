@@ -1,4 +1,4 @@
-import { R, SECTORS, polar, scorePoint } from './board.js';
+import { R, SECTORS, polar } from './board.js';
 
 const TAU = Math.PI * 2;
 const VIEW = 200; // mm from the centre to the canvas edge
@@ -92,11 +92,4 @@ function drawHeat(ctx, points, size, k) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(layer, 0, 0);
   ctx.restore();
-}
-
-export function boardEventToDart(canvas, event) {
-  const rect = canvas.getBoundingClientRect();
-  const x = ((event.clientX - rect.left) / rect.width - 0.5) * 2 * VIEW;
-  const y = ((event.clientY - rect.top) / rect.height - 0.5) * 2 * VIEW;
-  return scorePoint(x, y);
 }

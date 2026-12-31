@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scorePoint, polar, makeDart, CALIBRATION } from '../js/board.js';
+import { scorePoint, polar, makeDart, keypadDart, CALIBRATION } from '../js/board.js';
 import { solveHomography, applyH } from '../js/homography.js';
 import { replay, addDart, endVisit, undo, checkout, defaultConfig } from '../js/games.js';
 import { playerStats } from '../js/stats.js';
@@ -121,4 +121,18 @@ test('detector: dart, second dart, hand, takeout', () => {
   for (let i = 0; i < hand.length / 2; i++) hand[i] = 120;
   assert.deepEqual(feed(hand), []);
   assert.deepEqual(feed(board).map((x) => x.type), ['takeout']);
+});
+
+test('keypad darts land in the right field and stay out of grouping', () => {
+  for (let seg = 1; seg <= 20; seg++) {
+    for (let mult = 1; mult <= 3; mult++) {
+      const d = keypadDart(seg, mult);
+      assert.equal(scorePoint(d.x, d.y).label, d.label);
+    }
+  }
+  for (const mult of [1, 2]) assert.equal(scorePoint(keypadDart(25, mult).x, keypadDart(25, mult).y).mult, mult);
+  const m = match();
+  addDart(m, keypadDart(20, 3));
+  assert.equal(playerStats([m])[0].grouping, null);
+  assert.equal(playerStats([m])[0].points.length, 1);
 });

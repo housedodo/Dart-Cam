@@ -57,7 +57,7 @@ label { display: flex; justify-content: space-between; align-items: center; gap:
 .score { min-width: 3.4ch; padding: 0 8px; text-align: center; background: #fff; color: var(--bg); font: 700 3rem/1.1 var(--numbers); font-variant-numeric: tabular-nums; }
 .card.active .score { background: var(--accent); font-size: min(4.6rem, 12dvh); }
 /* While the camera scores, the board is hidden: give the room to the score. */
-.tracking .card.active .score { font-size: min(9rem, 19dvh); }
+.tracking .card.active .score { font-size: min(11rem, 24dvh, 38vw); }
 .sub { display: none; color: var(--text); font-size: .85rem; padding-right: 6px; order: 1; }
 .card.active .sub { display: block; }
 .marks { display: grid; grid-template-columns: repeat(4, auto); gap: 0 6px; padding-right: 6px; font-size: .8rem; white-space: nowrap; }
@@ -66,9 +66,26 @@ label { display: flex; justify-content: space-between; align-items: center; gap:
 #darts output { min-width: 3ch; text-align: right; font: 700 1.6rem var(--numbers); }
 #hint { min-height: 1.3em; color: var(--hi); text-align: center; font-size: 1.1rem; }
 .board { display: block; margin: 0 auto; width: min(100%, 40dvh); height: auto; aspect-ratio: 1; touch-action: manipulation; font-family: var(--font); }
-#match:has(.card:nth-child(3)) .board { width: min(100%, 31dvh); }
 .actions { margin-top: auto; position: sticky; bottom: 0; background: var(--bg); padding: 4px 0; }
 .actions .primary { flex: 2; }
+
+#keypad { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+#keypad button { min-width: 0; min-height: min(52px, 7dvh); padding: 0; border: 0; background: #626264; color: #fff; font-size: 1.4rem; font-weight: 400; }
+#keypad .double, #keypad .triple, #keypad .back { grid-column: span 2; }
+#keypad .double { background: #ffa000; }
+#keypad .triple { background: #ef6c00; }
+#keypad .back { background: #e53935; font-size: 1.8rem; }
+#keypad .armed { outline: 3px solid #fff; outline-offset: -3px; font-weight: 700; }
+
+/* Phone mounted sideways: let the score fill the wide screen. */
+@media (orientation: landscape) and (max-height: 600px) {
+  body.tracking { max-width: none; }
+  .tracking .card.active .score { font-size: min(30dvh, 22vw); line-height: 1; }
+  .tracking .card:not(.active) .score { font-size: 2rem; }
+  .tracking #cam.mini { position: fixed; top: 6px; right: 66px; width: 60px; }
+  .tracking header { min-height: 44px; }
+  .tracking #darts button { min-height: 44px; }
+}
 
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }

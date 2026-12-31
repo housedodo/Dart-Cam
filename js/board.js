@@ -24,6 +24,15 @@ export function makeDart(seg, mult, x = null, y = null) {
   return { seg, mult, value, label, x, y };
 }
 
+// A dart typed on the keypad: only the field is known, so place it mid-field
+// (good enough for the heatmap, flagged so it does not count towards grouping).
+export function keypadDart(seg, mult) {
+  if (!seg) return makeDart(0, 0);
+  const radius = seg === 25 ? (mult === 2 ? 0 : 11) : mult === 3 ? 103 : mult === 2 ? 166 : 134;
+  const p = polar(radius, seg === 25 ? 0 : SECTORS.indexOf(seg) * 18);
+  return { ...makeDart(seg, mult, p.x, p.y), approx: true };
+}
+
 export function scorePoint(x, y) {
   const r = Math.hypot(x, y);
   if (r <= R.bull) return makeDart(25, 2, x, y);
