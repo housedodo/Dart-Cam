@@ -1,0 +1,1 @@
+qrcode-generator 2.0.4, MIT License, Copyright (c) Kazuhiko Arase. See the header of qrcode.js.

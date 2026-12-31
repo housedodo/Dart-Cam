@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07122b">
+  <title>Dart-Cam scoreboard</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="watch">
+  <header><h1 id="title">Scoreboard</h1></header>
+  <p id="status" role="status"></p>
+  <form id="join" hidden>
+    <label for="code">Code from the scoring phone (☰ → Second screen)</label>
+    <input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button class="primary">Show scoreboard</button>
+  </form>
+  <main id="board" hidden>
+    <div id="scores"></div>
+    <div id="darts"></div>
+    <p id="hint"></p>
+  </main>
+  <script type="module" src="js/watch.js"></script>
+</body>
+</html>

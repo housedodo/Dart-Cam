@@ -21,11 +21,24 @@
       <button data-view="play">Game</button>
       <button data-view="setup">New game</button>
       <button data-view="stats">Stats</button>
+      <button id="shareButton" type="button">Second screen</button>
       <button id="recalibrate" hidden>Recalibrate</button>
       <button id="rebase" hidden>Board is empty</button>
       <button id="stopCamera" hidden>Turn camera off</button>
       <label>Call scores <input type="checkbox" id="speak"></label>
       <button>Close</button>
+    </form>
+  </dialog>
+
+  <dialog id="share">
+    <form method="dialog">
+      <p>Scan with the second device to show the scoreboard there.</p>
+      <div id="qr"></div>
+      <a id="shareLink" target="_blank" rel="noopener"></a>
+      <p>Code: <strong id="shareCode"></strong></p>
+      <p id="shareStatus" role="status"></p>
+      <button id="stopShare">Stop sharing</button>
+      <button class="primary">Done</button>
     </form>
   </dialog>
 

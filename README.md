@@ -1,7 +1,10 @@
 # Dart-Cam
 
 A web app that watches a dartboard through a phone camera and keeps the score.
-Everything runs on the phone; no video leaves it and there is no server-side part.
+Scoring runs on the phone and no video leaves it. There is no server of its own.
+The optional second screen connects browser to browser; the public PeerJS
+service is used only to introduce the two devices (on some networks its relay
+also carries the encrypted scores).
 
 ## Features
 - 1 to 8 players
@@ -9,6 +12,7 @@ Everything runs on the phone; no video leaves it and there is no server-side par
   (standard and cut-throat), Around the Clock, Count-Up; legs and sets
 - Automatic dart detection, turn change when the darts are pulled
 - Keypad entry and correction (0 = miss/bounce-out), undo, checkout suggestions, spoken scores
+- Live scoreboard on a second phone or tablet (☰ → Second screen, scan the QR code)
 - Statistics (3-dart and first-9 average, 100+/140+/180, checkout %, marks per
   round, grouping and more), heatmap per player, CSV export
 

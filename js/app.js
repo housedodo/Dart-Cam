@@ -3,7 +3,8 @@ import { GAMES, CRICKET_TARGETS, defaultConfig, replay, addDart, endVisit, undo,
 import { playerStats } from './stats.js';
 import { drawBoard } from './render.js';
 import { Camera, drawOverlay } from './camera.js';
-import { data, save } from './store.js';
+import { data, save, onSave } from './store.js';
+import { Host, newCode } from './share.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...children) => {
@@ -363,6 +364,53 @@ function enter(dart) {
 }
 $('#undo').onclick = takeBack;
 $('#next').onclick = () => { if (match && endVisit(match)) { changed(); announceTurn(); } };
+
+// ---------- second screen ----------
+let host = null;
+
+function startSharing() {
+  if (host) return;
+  data.shareCode ||= newCode();
+  data.sharing = true;
+  host = new Host(data.shareCode, () => ({ match }), (text) => { $('#shareStatus').textContent = text; });
+  onSave(() => host?.send());
+  host.start();
+  save();
+}
+
+async function showShare() {
+  $('#menu').close();
+  startSharing();
+  const url = new URL(`watch.html#code=${data.shareCode}`, location.href).href;
+  $('#shareCode').textContent = data.shareCode;
+  Object.assign($('#shareLink'), { href: url, textContent: url });
+  $('#share').showModal();
+  await loadQr();
+  const qr = window.qrcode(0, 'M');
+  qr.addData(url);
+  qr.make();
+  $('#qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+}
+
+let qrScript = null;
+function loadQr() {
+  qrScript ||= new Promise((resolve, reject) => {
+    const script = el('script', { src: 'vendor/qrcode.js', onload: resolve });
+    script.onerror = () => { qrScript = null; reject(new Error('QR code unavailable')); };
+    document.head.append(script);
+  });
+  return qrScript;
+}
+
+$('#shareButton').onclick = () => showShare().catch((e) => { $('#shareStatus').textContent = e.message; });
+$('#stopShare').onclick = () => {
+  host?.stop();
+  host = null;
+  data.sharing = false;
+  data.shareCode = null; // the next share gets a new code, so old links stop working
+  save();
+};
+if (data.sharing) startSharing();
 
 // ---------- stats ----------
 const fmt = (v, digits = 1, suffix = '') => (v === null ? '–' : v.toFixed(digits) + suffix);

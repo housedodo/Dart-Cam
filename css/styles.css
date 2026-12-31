@@ -94,3 +94,24 @@ label { display: flex; justify-content: space-between; align-items: center; gap:
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 th, td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 tr > th:first-child { text-align: left; color: var(--dim); font-weight: 400; }
+
+/* Share dialog on the scoring phone. */
+#share { margin: auto; text-align: center; width: min(320px, 92vw); }
+#qr { background: #fff; padding: 12px; line-height: 0; }
+#qr svg { width: 100%; height: auto; }
+#share a { color: var(--accent); word-break: break-all; font-size: .85rem; }
+
+/* Second-device scoreboard: sized to be read from the throwing line. */
+body.watch { max-width: none; height: 100dvh; --players: 2; }
+#join { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
+#join input { font-size: 2rem; text-align: center; text-transform: uppercase; }
+.watch main { min-height: 0; }
+.watch #scores { flex: 1; min-height: 0; overflow: auto; }
+.watch .card { flex: 1; min-height: 56px; padding-left: 3vw; }
+.watch .card.active { flex: 2; }
+.watch .name { font-size: min(8vw, 9dvh, calc(30dvh / var(--players))); }
+.watch .score { align-self: stretch; display: flex; align-items: center; justify-content: center; min-width: 3.2ch; font-size: min(22vw, calc(36dvh / var(--players))); line-height: 1; }
+.watch .card.active .score { font-size: min(36vw, calc(92dvh / (var(--players) + 1))); }
+.watch .sub { display: block; min-width: 4.5ch; }
+.watch #darts span { flex: 1; text-align: center; background: var(--panel); font: 700 min(9vw, 9dvh)/1.4 var(--numbers); }
+.watch #hint { font-size: min(7vw, 7dvh); }
